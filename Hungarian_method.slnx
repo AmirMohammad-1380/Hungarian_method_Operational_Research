@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="Hungarian_method.vcxproj" Id="eb150b3b-16ba-4179-bac8-ab4ba4a33909" />
+</Solution>
