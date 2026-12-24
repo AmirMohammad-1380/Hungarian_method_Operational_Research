@@ -30,7 +30,7 @@ void seperating_line(int size)
 std::string find_path(unsigned int variable_counts, unsigned int dataset_number)
 {
 	// handle if the number of variable count is not supported: 5-15
-	if (variable_counts < 5 || variable_counts > 15)
+	if (variable_counts < 5 || variable_counts > 100)
 	{
 		throw std::runtime_error("[utilities.cpp] -> [line 43]: please enter a valid variable count: 5-15 are acceptable.");
 	}
@@ -52,47 +52,83 @@ std::string find_path(unsigned int variable_counts, unsigned int dataset_number)
 		throw std::runtime_error("[utilities.cpp] -> [line 57]: couldn't find the working directory!");
 	}
 
-	path /= "resources/hungarian_datasets";
-	path /= "n_" + std::to_string(variable_counts);
+	path /= "resources/Hungarian_Benchmark_Datasets";
+	
 
+	//assignment_n05_case01.csv
 	if (variable_counts < 10)
 	{
+		path /= "n_00" + std::to_string(variable_counts);
 		if (dataset_number < 10)
 		{
-			path /= "assignment_n0" +
-				std::to_string(variable_counts) +
-				"_case0" +
-				std::to_string(dataset_number) +
-				".csv";
+			path /= "assignment_n0" + std::to_string(variable_counts) +
+				"_case0" + std::to_string(dataset_number) + ".csv";
 		}
 		else
 		{
-			path /= "assignment_n0" +
-				std::to_string(variable_counts) +
-				"_case" +
-				std::to_string(dataset_number) +
-				".csv";
+			path /= "assignment_n0" + std::to_string(variable_counts) +
+				"_case" + std::to_string(dataset_number) + ".csv";
+		}
+	}
+	else if (variable_counts > 9 && variable_counts < 100)
+	{
+		path /= "n_0" + std::to_string(variable_counts);
+		if (dataset_number < 10)
+		{
+			path /= "assignment_n" + std::to_string(variable_counts) +
+				"_case0" + std::to_string(dataset_number) + ".csv";
+		}
+		else
+		{
+			path /= "assignment_n" + std::to_string(variable_counts) +
+				"_case" + std::to_string(dataset_number) + ".csv";
 		}
 	}
 	else
 	{
+		path /= "n_" + std::to_string(variable_counts);
 		if (dataset_number < 10)
 		{
-			path /= "assignment_n" +
-				std::to_string(variable_counts) +
-				"_case0" +
-				std::to_string(dataset_number) +
-				".csv";
+			path /= "assignment_n" + std::to_string(variable_counts) +
+				"_case0" + std::to_string(dataset_number) + ".csv";
 		}
 		else
 		{
-			path /= "assignment_n" +
-				std::to_string(variable_counts) +
-				"_case" +
-				std::to_string(dataset_number) +
-				".csv";
+			path /= "assignment_n" + std::to_string(variable_counts) +
+				"_case" + std::to_string(dataset_number) + ".csv";
 		}
 	}
+	
 
 	return path.string();
+}
+
+// generates the average time consumptions into a csv file
+void csv_result(std::map<unsigned int, double> res)
+{
+	// creates a directory named result
+	std::filesystem::path directory = "../result";
+	std::filesystem::create_directories(directory);
+
+	// Creates the csv file named hungarian_benchmark_time_usage.csv
+	std::ofstream csv_file(directory / "hungarian_benchmark_time_usage.csv");
+	
+	// Checks if the file has been successfully created:
+	if (!csv_file.is_open())
+	{
+		throw std::runtime_error("[utilities.cpp] -> [Line 119]: could'n create the csv file!");
+	}
+
+	// Generates the headers:
+	csv_file << "variables_count,average_solving_duration\n";
+
+	// Adds the data:
+	for (const auto& cell : res)
+	{
+		csv_file << cell.first << ","
+			<< cell.second << "\n";
+	}
+
+	// closes the file:
+	csv_file.close();
 }
