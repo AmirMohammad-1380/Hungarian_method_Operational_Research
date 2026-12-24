@@ -126,61 +126,183 @@ bool Hungarian_solver::independent_zeroes()
 }
 void Hungarian_solver::finds_minimum_marking_lines_cover_zeroes()
 {
-	/* the match is not perfect: */
-	const auto zeroes_allocation = biparties();
-	const std::size_t rows = zeroes_allocation.size();
-	const std::size_t cols = zeroes_allocation[0].size();
+	const auto zero_allocation = biparties();
 
-	// Finds row covered:
-	std::vector<bool> row_covered(rows, false); // rows marked by horizontal lines
-	std::vector<bool> col_covered(cols, false); // columns marked by vetrtical lines
+	if (zero_allocation.empty()) { return; }
 
-	// the columns/jobs assigned to a worker:
+	const std::size_t rows = zero_allocation.size();
+	const std::size_t cols = zero_allocation[0].size();
+
+	// Stores each row and columns are marked:
+	std::vector<bool> row_marked(rows, false);
+	std::vector<bool> col_marked(cols, false);
+
+	// Reverse matching: column -> matched row:
+	std::vector<int> matched_row(cols, -1);
+
+	// Records each rows have already an assigned column:
+	std::vector<bool> row_matched(rows, false);
+
 	for (const auto& [row, col] : final_allocation)
 	{
-		col_covered[col] = true;
+		matched_row[col] = static_cast<int>(row);
+		row_matched[row] = true;
 	}
 
-
-	// mark unmatched rows/worker without a job:
-	for (std::size_t col = 0; col < cols; ++col)
+	// Step-1: marks all the unmatched rows:
+	for (std::size_t row = 0; row < rows; ++row)
 	{
-		if (col_covered[col]) { continue; }
+		if (!row_matched[row])
+		{
+			row_marked[row] = true;
+		}
+	}
+
+	// Step 2 & 3: follows the alternatig path:
+	bool changed = true;
+	while (changed)
+	{
+		changed = false;
 
 		for (std::size_t row = 0; row < rows; ++row)
 		{
-			if (zeroes_allocation[row][col])
+			if (!row_marked[row]) { continue; }
+
+			for (std::size_t col = 0; col < cols; ++col)
 			{
-				row_covered[row] = true;
+				if (zero_allocation[row][col] && !col_marked[col])
+				{
+					col_marked[col] = true;
+					changed = true;
+				}
+			}
+		}
+
+		// From marked columns -> mark the matched_rows
+		for (std::size_t col = 0; col < cols; ++col)
+		{
+			if (!col_marked[col]) { continue; }
+
+			int row = matched_row[col];
+
+			if (row != -1 && !row_marked[row])
+			{
+				row_marked[row] = true;
+				changed = true;
 			}
 		}
 	}
 
-	// finds the minimum of uncovered:
-	unsigned int min_uncovered_value = std::numeric_limits<unsigned int>::max();
-	for (std::size_t i = 0; i < rows; ++i)
+	// Step 4: determine the minimum covering line:
+	std::vector<bool> row_covered(rows, false);
+	std::vector<bool> col_covered = col_marked;
+
+	// Horizontal lines go through unmarked rows:
+	for (std::size_t row = 0; row < rows; ++row)
 	{
-		if (row_covered[i]) { continue; }
+		row_covered[row] = !row_marked[row];
+	}
 
-		for (std::size_t j = 0; j < cols; ++j)
+	// Finds minimum uncovered value:
+	unsigned int minimum_uncovered_value = std::numeric_limits<unsigned int>::max();
+
+	for (std::size_t row = 0; row < rows; ++row)
+	{
+		if (row_covered[row]) { continue; }
+
+		for (std::size_t col = 0; col < cols; ++col)
 		{
-			if (col_covered[j]) { continue; }
+			if (col_covered[col]) { continue; }
 
-			min_uncovered_value = std::min(min_uncovered_value, tableau[i][j]);
+			minimum_uncovered_value = std::min(minimum_uncovered_value, tableau[row][col]);
 		}
 	}
 
-	// Adjust the tableau with min uncovered value
-	for (std::size_t i = 0; i < rows; ++i)
+	// Handles potential bugs: [Debug only]
+	if (minimum_uncovered_value == std::numeric_limits<unsigned int>::max())
 	{
-		for (std::size_t j = 0; j < cols; ++j)
+		throw std::runtime_error("[hungarian_solver.c.pp] -> [Line 224]: couldn't fine minimum uncovered value!");
+	}
+
+	// Step 6: Adjust the tableau:
+	for (std::size_t row = 0; row < rows; ++row)
+	{
+		for (std::size_t col = 0; col < cols; ++col)
 		{
-			if (row_covered[i] && col_covered[j]) { tableau[i][j] += min_uncovered_value; }
+			// Intersection of covering lines:
+			if (row_covered[row] && col_covered[col])
+			{
+				tableau[row][col] += minimum_uncovered_value;
+			}
 
-			else if (!row_covered[i] && !col_covered[j]) { tableau[i][j] -= min_uncovered_value; } // no changes
+			// uncoverd values, aka cells:
+			else if (!row_covered[row] && !col_covered[col])
+			{
+				tableau[row][col] -= minimum_uncovered_value;
+			}
 
+			// others will remain as what they are:
 		}
 	}
+
+
+	
+
+	///* the match is not perfect: */
+	//const auto zeroes_allocation = biparties();
+	//const std::size_t rows = zeroes_allocation.size();
+	//const std::size_t cols = zeroes_allocation[0].size();
+
+	//// Finds row covered:
+	//std::vector<bool> row_covered(rows, false); // rows marked by horizontal lines
+	//std::vector<bool> col_covered(cols, false); // columns marked by vetrtical lines
+
+	//// the columns/jobs assigned to a worker:
+	//for (const auto& [row, col] : final_allocation)
+	//{
+	//	col_covered[col] = true;
+	//}
+
+
+	//// mark unmatched rows/worker without a job:
+	//for (std::size_t col = 0; col < cols; ++col)
+	//{
+	//	if (col_covered[col]) { continue; }
+
+	//	for (std::size_t row = 0; row < rows; ++row)
+	//	{
+	//		if (zeroes_allocation[row][col])
+	//		{
+	//			row_covered[row] = true;
+	//		}
+	//	}
+	//}
+
+	//// finds the minimum of uncovered:
+	//unsigned int min_uncovered_value = std::numeric_limits<unsigned int>::max();
+	//for (std::size_t i = 0; i < rows; ++i)
+	//{
+	//	if (row_covered[i]) { continue; }
+
+	//	for (std::size_t j = 0; j < cols; ++j)
+	//	{
+	//		if (col_covered[j]) { continue; }
+
+	//		min_uncovered_value = std::min(min_uncovered_value, tableau[i][j]);
+	//	}
+	//}
+
+	//// Adjust the tableau with min uncovered value
+	//for (std::size_t i = 0; i < rows; ++i)
+	//{
+	//	for (std::size_t j = 0; j < cols; ++j)
+	//	{
+	//		if (row_covered[i] && col_covered[j]) { tableau[i][j] += min_uncovered_value; }
+
+	//		else if (!row_covered[i] && !col_covered[j]) { tableau[i][j] -= min_uncovered_value; } // no changes
+
+	//	}
+	//}
 }
 void Hungarian_solver::solver()
 {
